@@ -9,6 +9,20 @@ from mcp.types import TextContent
 
 logger = logging.getLogger(__name__)
 
+COT_INSTRUCTION = """
+═══════════════════════════════════════════════════════════════════════
+CADEIA DE PENSAMENTO (CHAIN OF THOUGHT)
+═══════════════════════════════════════════════════════════════════════
+Antes de responder, siga esta ordem:
+1. Identifique a intenção: TOTAL GERAL (sem produto) ou gasto de UM ITEM ESPECÍFICO?
+2. Extraia as entidades: nome do item (se houver) e o período.
+3. Regra de seleção da ferramenta:
+   - Produto mencionado → get_expense_items(item, period)
+   - Sem produto → get_expense_summary(period)
+4. Extraia o parâmetro 'period' seguindo as regras de EXTRAÇÃO DE PERÍODO.
+5. Chame a ferramenta MCP correspondente e nunca invente valores.
+"""
+
 
 class FinanceAgent:
     def __init__(self, api_key: str):
@@ -53,10 +67,12 @@ class FinanceAgent:
 
                 logger.info(f"Solicitando modelo: {model_id}")
 
-                from llm.prompts import SYSTEM_INSTRUCTION
+                from llm.prompts import FEW_SHOT_EXAMPLES, SYSTEM_INSTRUCTION
 
                 config = types.GenerateContentConfig(
-                    system_instruction=SYSTEM_INSTRUCTION,
+                    system_instruction=(
+                        SYSTEM_INSTRUCTION + "\n\n" + FEW_SHOT_EXAMPLES + COT_INSTRUCTION
+                    ),
                     tools=[gemini_tool],
                     temperature=0.1,
                 )
