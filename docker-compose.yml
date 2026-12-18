@@ -4,14 +4,14 @@ services:
     container_name: finance_mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: personal_finance
       MYSQL_USER: finance_user
-      MYSQL_PASSWORD: Finance@2026
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
     ports:
       - "3306:3306"
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "finance_user", "-pFinance@2026"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "finance_user", "-p${MYSQL_PASSWORD}"]
       interval: 5s
       timeout: 5s
       retries: 10
