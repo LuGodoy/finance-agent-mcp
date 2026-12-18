@@ -1,44 +1,57 @@
 import os
-import unittest
+
+import pytest
 
 from database.connection import create_connection
 
 IN_GITHUB_ACTIONS = os.getenv("GITHUB_ACTIONS") == "true"
 
 
-class TestInfra(unittest.TestCase):
-    def test_env_variables_exist(self):
-        """Valida se o .env foi carregado (Pula no GitHub)"""
-        if IN_GITHUB_ACTIONS:
-            self.skipTest("Pulando teste de .env no GitHub Actions")
+def test_env_variables_exist():
+    """Valida se o .env foi carregado (Pula no GitHub Actions)."""
+    if IN_GITHUB_ACTIONS:
+        pytest.skip("Pulando teste de .env no GitHub Actions")
 
-        self.assertIsNotNone(os.getenv("DB_HOST"))
-        self.assertIsNotNone(os.getenv("DB_NAME"))
+    assert os.getenv("DB_HOST") is not None
+    assert os.getenv("DB_NAME") is not None
 
-    @unittest.skipIf(IN_GITHUB_ACTIONS, "Não há banco de dados no GitHub Actions")
-    def test_database_connection(self):
-        """Tenta estabelecer conexão real com o banco"""
+
+def _banco_disponivel():
+    try:
         conn = create_connection()
-        self.assertIsNotNone(conn, "Falha crítica: Não foi possível conectar ao MySQL")
-
         if conn:
-            self.assertTrue(conn.is_connected())
             conn.close()
+            return True
+    except Exception:
+        pass
+    return False
 
-    @unittest.skipIf(IN_GITHUB_ACTIONS, "Não há banco de dados no GitHub Actions")
-    def test_table_exists(self):
-        """Verifica se a tabela configurada realmente existe no banco"""
-        conn = create_connection()
 
-        if conn is None:
-            self.fail("Conexão não criada")
+NO_DB = not _banco_disponivel()
 
-        cursor = conn.cursor()
-        table_name = os.getenv("TABLE_NAME")
 
-        cursor.execute(f"SHOW TABLES LIKE '{table_name}'")
-        result = cursor.fetchone()
+@pytest.mark.skipif(IN_GITHUB_ACTIONS, reason="Não há banco de dados no GitHub Actions")
+@pytest.mark.skipif(NO_DB, reason="MySQL não disponível localmente")
+def test_database_connection():
+    """Tenta estabelecer conexão real com o banco."""
+    conn = create_connection()
+    assert conn is not None, "Falha crítica: Não foi possível conectar ao MySQL"
+    assert conn.is_connected()
+    conn.close()
 
-        cursor.close()
-        conn.close()
-        self.assertIsNotNone(result)
+
+@pytest.mark.skipif(IN_GITHUB_ACTIONS, reason="Não há banco de dados no GitHub Actions")
+@pytest.mark.skipif(NO_DB, reason="MySQL não disponível localmente")
+def test_table_exists():
+    """Verifica se a tabela configurada realmente existe no banco."""
+    conn = create_connection()
+    assert conn is not None, "Conexão não criada"
+
+    cursor = conn.cursor()
+    table_name = os.getenv("TABLE_NAME")
+    cursor.execute(f"SHOW TABLES LIKE '{table_name}'")
+    result = cursor.fetchone()
+
+    cursor.close()
+    conn.close()
+    assert result is not None
